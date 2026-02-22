@@ -6,6 +6,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -20,7 +21,6 @@ public class ChatActivity extends AppCompatActivity {
 
     private SocketClient client;
 
-    //IP de nuestro ordenador
     private static final String SERVER_IP = "192.168.1.110";
     private static final int SERVER_PORT = 5000;
 
@@ -29,34 +29,35 @@ public class ChatActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
 
+        // ✅ Toolbar + flecha atrás (porque tu theme es NoActionBar)
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+
         txtStatus = findViewById(R.id.txtStatus);
         edtMsg = findViewById(R.id.edtMsg);
         btnSend = findViewById(R.id.btnSend);
         btnReconnect = findViewById(R.id.btnReconnect);
         rvChat = findViewById(R.id.rvChat);
 
-        // Configurar RecyclerView
         adapter = new ChatAdapter();
         LinearLayoutManager manager = new LinearLayoutManager(this);
-        manager.setStackFromEnd(true); // mensajes abajo
+        manager.setStackFromEnd(true);
         rvChat.setLayoutManager(manager);
         rvChat.setAdapter(adapter);
 
-        // Crear cliente socket
         client = new SocketClient(SERVER_IP, SERVER_PORT, new ChatListener() {
 
             @Override
             public void onConnected() {
-                runOnUiThread(() ->
-                        txtStatus.setText("Conectado")
-                );
+                runOnUiThread(() -> txtStatus.setText("Conectado"));
             }
 
             @Override
             public void onDisconnected() {
-                runOnUiThread(() ->
-                        txtStatus.setText("Desconectado")
-                );
+                runOnUiThread(() -> txtStatus.setText("Desconectado"));
             }
 
             @Override
@@ -69,13 +70,10 @@ public class ChatActivity extends AppCompatActivity {
 
             @Override
             public void onError(Exception e) {
-                runOnUiThread(() ->
-                        txtStatus.setText("Error: " + e.getMessage())
-                );
+                runOnUiThread(() -> txtStatus.setText("Error: " + e.getMessage()));
             }
         });
 
-        // Botón enviar
         btnSend.setOnClickListener(v -> {
             String text = edtMsg.getText().toString().trim();
             if (!text.isEmpty()) {
@@ -86,22 +84,38 @@ public class ChatActivity extends AppCompatActivity {
             }
         });
 
-        // Botón reconectar
         btnReconnect.setOnClickListener(v -> {
             if (!client.isConnected()) {
                 client.connect();
             }
         });
 
-        // Conectar automáticamente al abrir
         client.connect();
+    }
+
+    @Override
+    public boolean onSupportNavigateUp() {
+        safeCloseAndFinish();
+        return true;
+    }
+
+    @Override
+    public void onBackPressed() {
+        safeCloseAndFinish();
+    }
+
+    private void safeCloseAndFinish() {
+        try {
+            if (client != null) client.shutdown();
+        } catch (Exception ignored) {}
+        finish();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (client != null) {
-            client.shutdown();
-        }
+        try {
+            if (client != null) client.shutdown();
+        } catch (Exception ignored) {}
     }
 }

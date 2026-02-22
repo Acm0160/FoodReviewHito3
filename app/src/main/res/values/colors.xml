@@ -1,5 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+
+    <!-- Fondo general -->
+    <color name="background_light">#F5F6FA</color>
+
+    <!-- Gradiente principal -->
+    <color name="gradient_start">#FF6F61</color>
+    <color name="gradient_end">#4CB8C4</color>
+
+    <!-- Botón principal -->
+    <color name="primary_button">#FF6F61</color>
+    <color name="primary_button_text">#FFFFFF</color>
+
+    <!-- Texto -->
+    <color name="text_primary">#222222</color>
+    <color name="text_secondary">#555555</color>
+
+    <!-- Estados (chips) -->
+    <color name="status_pending_bg">#F7D046</color>
+    <color name="status_pending_text">#000000</color>
+
+    <color name="status_published_bg">#A5D6A7</color>
+    <color name="status_published_text">#000000</color>
+
+    <color name="status_verified_bg">#80CBC4</color>
+    <color name="status_verified_text">#000000</color>
+
 </resources>

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "939626293798",
+    "project_id": "foodreviewhito3",
+    "storage_bucket": "foodreviewhito3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:939626293798:android:524230fa1b93c8a30254e7",
+        "android_client_info": {
+          "package_name": "com.example.foodreview"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEq1KzOhOFhPoalcTd-gMYHhiWCdteyz8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

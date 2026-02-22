@@ -8,7 +8,6 @@ import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.Patterns;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -19,13 +18,16 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.firebase.auth.FirebaseAuth;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.UUID;
 
 public class AddEditReviewActivity extends AppCompatActivity {
 
@@ -35,18 +37,15 @@ public class AddEditReviewActivity extends AppCompatActivity {
     private RatingBar ratingBar;
     private MaterialButton btnSave;
 
-    // Foto
     private MaterialButton btnAddPhoto;
     private ImageView ivPhotoPreview;
     private Uri currentPhotoUri = null;
 
-    // Audio
     private MaterialButton btnRecord, btnStop, btnPlay;
     private MediaRecorder recorder = null;
     private MediaPlayer player = null;
     private String currentAudioPath = null;
 
-    // Ubicación
     private MaterialButton btnPickLocation;
     private TextView tvLocationInfo;
     private Double currentLat = null, currentLng = null;
@@ -56,15 +55,29 @@ public class AddEditReviewActivity extends AppCompatActivity {
 
     private ActivityResultLauncher<String> requestCameraPermissionLauncher;
     private ActivityResultLauncher<Uri> takePictureLauncher;
-
     private ActivityResultLauncher<String> requestAudioPermissionLauncher;
-
     private ActivityResultLauncher<Intent> pickLocationLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Si no hay sesión, fuera
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_add_edit_review);
+
+        // ✅ Toolbar + flecha atrás (tu theme es NoActionBar)
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        if (toolbar != null) {
+            setSupportActionBar(toolbar);
+            if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
 
         repository = new ReviewRepository(this);
 
@@ -89,12 +102,16 @@ public class AddEditReviewActivity extends AppCompatActivity {
         setupAudio();
         setupLocationPicker();
 
-        // Modo edición si viene id
         editingId = getIntent().getLongExtra(EXTRA_REVIEW_ID, -1);
         if (editingId != -1) {
-            setTitle("Editar reseña");
+            if (getSupportActionBar() != null) getSupportActionBar().setTitle("Editar reseña");
+
             repository.getById(editingId, review -> {
-                if (review == null) return;
+                if (review == null) {
+                    Toast.makeText(this, "Reseña no encontrada o sin permisos", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
 
                 etRestaurant.setText(review.getRestaurantName());
                 etCuisine.setText(review.getCuisineType());
@@ -102,38 +119,41 @@ public class AddEditReviewActivity extends AppCompatActivity {
                 etComment.setText(review.getComment());
                 ratingBar.setRating(review.getRating());
 
-                // Foto
                 if (review.getPhotoUri() != null && !review.getPhotoUri().trim().isEmpty()) {
                     currentPhotoUri = Uri.parse(review.getPhotoUri());
                     ivPhotoPreview.setVisibility(View.VISIBLE);
                     ivPhotoPreview.setImageURI(currentPhotoUri);
+                } else {
+                    ivPhotoPreview.setVisibility(View.GONE);
                 }
 
-                // Audio
                 currentAudioPath = review.getAudioPath();
                 btnPlay.setEnabled(currentAudioPath != null && !currentAudioPath.trim().isEmpty());
 
-                // Ubicación
                 currentLat = review.getLat();
                 currentLng = review.getLng();
                 updateLocationLabel();
             });
+
         } else {
-            setTitle("Nueva reseña");
+            if (getSupportActionBar() != null) getSupportActionBar().setTitle("Nueva reseña");
             updateLocationLabel();
         }
 
         btnSave.setOnClickListener(v -> onSave());
     }
 
+    @Override
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
+    }
+
     private void setupCamera() {
         requestCameraPermissionLauncher =
                 registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
-                    if (isGranted) {
-                        launchCamera();
-                    } else {
-                        Toast.makeText(this, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show();
-                    }
+                    if (isGranted) launchCamera();
+                    else Toast.makeText(this, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show();
                 });
 
         takePictureLauncher =
@@ -176,11 +196,8 @@ public class AddEditReviewActivity extends AppCompatActivity {
     private void setupAudio() {
         requestAudioPermissionLauncher =
                 registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
-                    if (isGranted) {
-                        startRecording();
-                    } else {
-                        Toast.makeText(this, "Permiso de micrófono denegado", Toast.LENGTH_SHORT).show();
-                    }
+                    if (isGranted) startRecording();
+                    else Toast.makeText(this, "Permiso de micrófono denegado", Toast.LENGTH_SHORT).show();
                 });
 
         btnRecord.setOnClickListener(v -> {
@@ -193,6 +210,9 @@ public class AddEditReviewActivity extends AppCompatActivity {
 
         btnStop.setOnClickListener(v -> stopRecording());
         btnPlay.setOnClickListener(v -> playAudio());
+
+        btnStop.setEnabled(false);
+        btnPlay.setEnabled(false);
     }
 
     private void startRecording() {
@@ -233,17 +253,8 @@ public class AddEditReviewActivity extends AppCompatActivity {
     private void stopRecording() {
         if (recorder == null) return;
 
-        try {
-            recorder.stop();
-        } catch (Exception ignored) {
-            // si stop falla por estado raro
-        }
-
-        try {
-            recorder.release();
-        } catch (Exception ignored) {
-        }
-
+        try { recorder.stop(); } catch (Exception ignored) {}
+        try { recorder.release(); } catch (Exception ignored) {}
         recorder = null;
 
         btnRecord.setEnabled(true);
@@ -268,7 +279,6 @@ public class AddEditReviewActivity extends AppCompatActivity {
             player.start();
 
             Toast.makeText(this, "Reproduciendo...", Toast.LENGTH_SHORT).show();
-
             player.setOnCompletionListener(mp -> stopPlayerIfNeeded());
 
         } catch (Exception e) {
@@ -283,8 +293,7 @@ public class AddEditReviewActivity extends AppCompatActivity {
                 player.stop();
                 player.release();
             }
-        } catch (Exception ignored) {
-        }
+        } catch (Exception ignored) {}
         player = null;
     }
 
@@ -303,8 +312,6 @@ public class AddEditReviewActivity extends AppCompatActivity {
                 });
 
         btnPickLocation.setOnClickListener(v -> {
-            // Pedir permiso ubicación si hiciera falta (para mostrar "mi ubicación"),
-            // pero para seleccionar en mapa no es estrictamente necesario.
             Intent i = new Intent(this, PickLocationActivity.class);
 
             if (currentLat != null && currentLng != null) {
@@ -346,12 +353,27 @@ public class AddEditReviewActivity extends AppCompatActivity {
             return;
         }
 
+        btnSave.setEnabled(false);
+
+        String uid = FirebaseAuth.getInstance().getCurrentUser() != null
+                ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                : null;
+
+        if (uid == null) {
+            Toast.makeText(this, "Sesión caducada. Vuelve a iniciar sesión.", Toast.LENGTH_SHORT).show();
+            btnSave.setEnabled(true);
+            return;
+        }
+
         long now = System.currentTimeMillis();
         String photoUriStr = (currentPhotoUri != null) ? currentPhotoUri.toString() : null;
 
         if (editingId == -1) {
+            String cloudId = UUID.randomUUID().toString();
+
             Review r = new Review(
                     0,
+                    uid, // ✅ userId
                     restaurant,
                     rating,
                     comment,
@@ -362,15 +384,31 @@ public class AddEditReviewActivity extends AppCompatActivity {
                     currentLat,
                     currentLng,
                     now,
-                    now
+                    now,
+                    cloudId,
+                    0
             );
 
-            repository.insert(r, newId -> finish());
+            repository.insert(r, newId -> {
+                if (NetworkMonitor.isOnline(this)) repository.syncPendingReviews();
+
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Reseña guardada", Toast.LENGTH_SHORT).show();
+                    finish();
+                });
+            });
 
         } else {
             repository.getById(editingId, existing -> {
-                if (existing == null) return;
+                if (existing == null) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Reseña no encontrada o sin permisos", Toast.LENGTH_SHORT).show();
+                        btnSave.setEnabled(true);
+                    });
+                    return;
+                }
 
+                existing.setUserId(uid); // ✅ seguridad
                 existing.setRestaurantName(restaurant);
                 existing.setRating(rating);
                 existing.setComment(comment);
@@ -384,7 +422,19 @@ public class AddEditReviewActivity extends AppCompatActivity {
 
                 existing.setUpdatedAt(now);
 
-                repository.update(existing, rows -> finish());
+                existing.setSyncStatus(0);
+                if (existing.getCloudId() == null || existing.getCloudId().trim().isEmpty()) {
+                    existing.setCloudId(UUID.randomUUID().toString());
+                }
+
+                repository.update(existing, rows -> {
+                    if (NetworkMonitor.isOnline(this)) repository.syncPendingReviews();
+
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Reseña actualizada", Toast.LENGTH_SHORT).show();
+                        finish();
+                    });
+                });
             });
         }
     }
@@ -392,7 +442,7 @@ public class AddEditReviewActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
-        // Limpieza segura
+
         if (recorder != null) {
             try { recorder.stop(); } catch (Exception ignored) {}
             try { recorder.release(); } catch (Exception ignored) {}
